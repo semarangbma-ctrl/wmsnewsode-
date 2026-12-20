@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Metadata workspace WMS milik pengguna untuk menandai inisialisasi data standar gudang.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "seeded", "createdAt", "updatedAt"]
+    },
+    "MasterSku": {
+      "title": "MasterSku",
+      "description": "Master data barang/SKU meliputi kode SKU, nama barang, grade, dan asal pemasok.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "asalPemasok": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kodeSku", "namaBarang", "grade", "asalPemasok", "createdAt", "updatedAt"]
+    },
+    "MasterLocation": {
+      "title": "MasterLocation",
+      "description": "Master lokasi gudang (A-H, Perbaikan, Karantina) dengan kapasitas maksimal dalam satuan zak.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeArea": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "area": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "kapasitasMaksimalZak": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kodeArea", "area", "kapasitasMaksimalZak", "createdAt", "updatedAt"]
+    },
+    "StockBatch": {
+      "title": "StockBatch",
+      "description": "Batch stok barang FIFO aktif/habis di lokasi gudang (1 zak = 25 kg).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggalMasuk": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "urutanMasuk": { "type": "number" },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "jumlahZakAwal": { "type": "number" },
+        "sisaZak": { "type": "number" },
+        "sisaKg": { "type": "number" },
+        "lot": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "asalPemasok": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "noPoSuratJalan": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lokasiKode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "lokasiArea": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "checker": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "timbanganKg": { "type": "number" },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "catatan": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Tersedia", "Habis"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tanggalMasuk", "urutanMasuk", "kodeSku", "namaBarang", "grade",
+        "jumlahZakAwal", "sisaZak", "sisaKg", "lot", "asalPemasok", "noPoSuratJalan",
+        "lokasiKode", "lokasiArea", "checker", "timbanganKg", "jenis", "catatan",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "UnloadSchedule": {
+      "title": "UnloadSchedule",
+      "description": "Jadwal bongkar barang masuk yang terhubung otomatis dengan antrian bongkar muat.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "asalPemasok": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jumlahZak": { "type": "number" },
+        "jumlahKg": { "type": "number" },
+        "noPoSuratJalan": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "transporter": { "type": "string", "maxLength": 100 },
+        "noMobil": { "type": "string", "maxLength": 30 },
+        "namaSopir": { "type": "string", "maxLength": 80 },
+        "catatan": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Terjadwal", "Dalam Antrian", "Selesai"] },
+        "queueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tanggal", "kodeSku", "namaBarang", "grade", "asalPemasok",
+        "jumlahZak", "jumlahKg", "noPoSuratJalan", "jenis", "transporter",
+        "noMobil", "namaSopir", "catatan", "status", "queueId", "createdAt", "updatedAt"
+      ]
+    },
+    "LoadSchedule": {
+      "title": "LoadSchedule",
+      "description": "Jadwal muatan barang keluar berdasarkan DO dan customer sebelum diproses FIFO.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "noDo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "namaCustomer": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jumlahZak": { "type": "number" },
+        "jumlahKg": { "type": "number" },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "transporter": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "noMobil": { "type": "string", "maxLength": 30 },
+        "namaSopir": { "type": "string", "maxLength": 80 },
+        "catatan": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Terjadwal", "Dalam Antrian", "Selesai"] },
+        "queueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tanggal", "noDo", "kodeSku", "namaBarang", "namaCustomer",
+        "jumlahZak", "jumlahKg", "jenis", "transporter", "noMobil", "namaSopir",
+        "catatan", "status", "queueId", "createdAt", "updatedAt"
+      ]
+    },
+    "DockQueue": {
+      "title": "DockQueue",
+      "description": "Antrian bongkar muat dengan pencatatan tanggal, jam masuk, jam keluar, dan petugas satpam.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tipe": { "type": "string", "enum": ["Bongkar", "Muat"] },
+        "referensiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noDokumen": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tanggal": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pihakTerkait": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jumlahZak": { "type": "number" },
+        "jumlahKg": { "type": "number" },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "transporter": { "type": "string", "maxLength": 100 },
+        "noMobil": { "type": "string", "maxLength": 30 },
+        "namaSopir": { "type": "string", "maxLength": 80 },
+        "jamMasuk": { "type": "string", "maxLength": 20 },
+        "jamKeluar": { "type": "string", "maxLength": 20 },
+        "petugasSatpam": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Menunggu", "Proses", "Selesai"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tipe", "referensiId", "noDokumen", "tanggal", "kodeSku",
+        "namaBarang", "pihakTerkait", "jumlahZak", "jumlahKg", "jenis",
+        "transporter", "noMobil", "namaSopir", "jamMasuk", "jamKeluar",
+        "petugasSatpam", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "InboundLog": {
+      "title": "InboundLog",
+      "description": "Catatan realisasi barang masuk hasil proses jadwal bongkar.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggalMasuk": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "jumlahZak": { "type": "number" },
+        "jumlahKg": { "type": "number" },
+        "lot": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "asalPemasok": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "noPoSuratJalan": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lokasi": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "checker": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "timbangan": { "type": "number" },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "catatan": { "type": "string", "maxLength": 300 },
+        "unloadScheduleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tanggalMasuk", "kodeSku", "namaBarang", "grade", "jumlahZak",
+        "jumlahKg", "lot", "asalPemasok", "noPoSuratJalan", "lokasi", "checker",
+        "timbangan", "jenis", "catatan", "unloadScheduleId", "batchId", "createdAt", "updatedAt"
+      ]
+    },
+    "OutboundLog": {
+      "title": "OutboundLog",
+      "description": "Catatan realisasi barang keluar per lokasi pengambilan FIFO dari jadwal muatan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggalKeluar": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "noDo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kodeSku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "namaBarang": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jumlahZak": { "type": "number" },
+        "jumlahKg": { "type": "number" },
+        "namaCustomer": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lokasi": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "lot": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "checker": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "jenis": { "type": "string", "enum": ["Bukit", "Alokasi", "Tokoplas"] },
+        "metodePengambilan": { "type": "string", "enum": ["FIFO Otomatis", "Request Lokasi"] },
+        "loadScheduleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "tanggalKeluar", "noDo", "kodeSku", "namaBarang", "jumlahZak",
+        "jumlahKg", "namaCustomer", "lokasi", "lot", "checker", "jenis",
+        "metodePengambilan", "loadScheduleId", "batchId", "createdAt", "updatedAt"
+      ]
+    },
+    "InspectionAsset": {
+      "title": "InspectionAsset",
+      "description": "Master unit/area inspeksi (APAR 46 unit, Forklift 3 unit, Genset 1 unit, Bangunan A-H & Kantor, Kebersihan).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kategori": { "type": "string", "enum": ["APAR", "FORKLIFT", "GENSET", "BANGUNAN", "KEBERSIHAN"] },
+        "kodeUnit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "namaUnit": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lokasi": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "spesifikasi": { "type": "string", "maxLength": 120 },
+        "tanggalKadaluarsa": { "type": "string", "maxLength": 20 },
+        "statusKondisi": { "type": "string", "enum": ["Layak", "Perlu Perbaikan", "Tidak Layak", "Belum Dicek"] },
+        "tanggalCekTerakhir": { "type": "string", "maxLength": 20 },
+        "petugasTerakhir": { "type": "string", "maxLength": 80 },
+        "catatanTerakhir": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "kategori", "kodeUnit", "namaUnit", "lokasi", "spesifikasi",
+        "tanggalKadaluarsa", "statusKondisi", "tanggalCekTerakhir", "petugasTerakhir",
+        "catatanTerakhir", "createdAt", "updatedAt"
+      ]
+    },
+    "InspectionLog": {
+      "title": "InspectionLog",
+      "description": "Catatan riwayat inspeksi berkala untuk APAR, Forklift, Genset, Kelayakan Bangunan, dan Kebersihan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kategori": { "type": "string", "enum": ["APAR", "FORKLIFT", "GENSET", "BANGUNAN", "KEBERSIHAN"] },
+        "kodeUnit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "namaUnit": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tanggalCek": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "petugas": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hasilChecklist": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "statusKondisi": { "type": "string", "enum": ["Layak", "Perlu Perbaikan", "Tidak Layak"] },
+        "catatan": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "assetId", "kategori", "kodeUnit", "namaUnit", "tanggalCek",
+        "petugas", "hasilChecklist", "statusKondisi", "catatan", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Workspace WMS per pengguna."
+    },
+    "/skus/{skuId}": {
+      "schema": { "$ref": "#/entities/MasterSku" },
+      "description": "Master SKU barang gudang."
+    },
+    "/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/MasterLocation" },
+      "description": "Master Lokasi gudang (A-H, Perbaikan, Karantina)."
+    },
+    "/stockBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/StockBatch" },
+      "description": "Batch stok FIFO per lot dan lokasi."
+    },
+    "/unloadSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/UnloadSchedule" },
+      "description": "Jadwal bongkar masuk."
+    },
+    "/loadSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/LoadSchedule" },
+      "description": "Jadwal muatan keluar."
+    },
+    "/dockQueues/{queueId}": {
+      "schema": { "$ref": "#/entities/DockQueue" },
+      "description": "Antrian bongkar muat pos satpam."
+    },
+    "/inboundLogs/{logId}": {
+      "schema": { "$ref": "#/entities/InboundLog" },
+      "description": "Riwayat barang masuk."
+    },
+    "/outboundLogs/{logId}": {
+      "schema": { "$ref": "#/entities/OutboundLog" },
+      "description": "Riwayat barang keluar."
+    },
+    "/inspectionAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/InspectionAsset" },
+      "description": "Master unit dan area inspeksi fasilitas."
+    },
+    "/inspectionLogs/{recordId}": {
+      "schema": { "$ref": "#/entities/InspectionLog" },
+      "description": "Log hasil pemeriksaan fasilitas dan kebersihan."
+    }
+  }
+}

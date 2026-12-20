@@ -1,0 +1,515 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'bukitsolo15@gmail.com'
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && (request.auth.uid == ownerId || isAdmin());
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNum(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isPosNum(val) {
+      return (val is int || val is float) && val > 0;
+    }
+
+    function isValidJenis(val) {
+      return val in ['Bukit', 'Alokasi', 'Tokoplas'];
+    }
+
+    function isImmutableAuditOnUpdate() {
+      return incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidAuditOnCreate(data) {
+      return isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'seeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.name, 1, 100)
+        && data.seeded is bool;
+    }
+
+    function isValidSku(data) {
+      return data.keys().hasAll(['ownerId', 'kodeSku', 'namaBarang', 'grade', 'asalPemasok', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kodeSku', 'namaBarang', 'grade', 'asalPemasok', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.grade, 1, 40)
+        && isStr(data.asalPemasok, 1, 120);
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['ownerId', 'kodeArea', 'area', 'kapasitasMaksimalZak', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kodeArea', 'area', 'kapasitasMaksimalZak', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isStr(data.kodeArea, 1, 20)
+        && isStr(data.area, 1, 40)
+        && isPosNum(data.kapasitasMaksimalZak)
+        && data.kapasitasMaksimalZak <= 1000000;
+    }
+
+    function isValidStockBatch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tanggalMasuk', 'urutanMasuk', 'kodeSku', 'namaBarang', 'grade',
+          'jumlahZakAwal', 'sisaZak', 'sisaKg', 'lot', 'asalPemasok', 'noPoSuratJalan',
+          'lokasiKode', 'lokasiArea', 'checker', 'timbanganKg', 'jenis', 'catatan',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tanggalMasuk', 'urutanMasuk', 'kodeSku', 'namaBarang', 'grade',
+          'jumlahZakAwal', 'sisaZak', 'sisaKg', 'lot', 'asalPemasok', 'noPoSuratJalan',
+          'lokasiKode', 'lokasiArea', 'checker', 'timbanganKg', 'jenis', 'catatan',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStr(data.tanggalMasuk, 8, 20)
+        && isPosNum(data.urutanMasuk)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.grade, 1, 40)
+        && isPosNum(data.jumlahZakAwal)
+        && isNonNegNum(data.sisaZak)
+        && data.sisaZak <= data.jumlahZakAwal
+        && isNonNegNum(data.sisaKg)
+        && isStr(data.lot, 1, 60)
+        && isStr(data.asalPemasok, 1, 120)
+        && isStr(data.noPoSuratJalan, 1, 80)
+        && isStr(data.lokasiKode, 1, 20)
+        && isStr(data.lokasiArea, 1, 40)
+        && isStr(data.checker, 1, 80)
+        && isNonNegNum(data.timbanganKg)
+        && isValidJenis(data.jenis)
+        && isStr(data.catatan, 0, 300)
+        && data.status in ['Tersedia', 'Habis'];
+    }
+
+    function isValidUnloadSchedule(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tanggal', 'kodeSku', 'namaBarang', 'grade', 'asalPemasok',
+          'jumlahZak', 'jumlahKg', 'noPoSuratJalan', 'jenis', 'transporter',
+          'noMobil', 'namaSopir', 'catatan', 'status', 'queueId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tanggal', 'kodeSku', 'namaBarang', 'grade', 'asalPemasok',
+          'jumlahZak', 'jumlahKg', 'noPoSuratJalan', 'jenis', 'transporter',
+          'noMobil', 'namaSopir', 'catatan', 'status', 'queueId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStr(data.tanggal, 8, 20)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.grade, 1, 40)
+        && isStr(data.asalPemasok, 1, 120)
+        && isPosNum(data.jumlahZak)
+        && isPosNum(data.jumlahKg)
+        && isStr(data.noPoSuratJalan, 1, 80)
+        && isValidJenis(data.jenis)
+        && isStr(data.transporter, 0, 100)
+        && isStr(data.noMobil, 0, 30)
+        && isStr(data.namaSopir, 0, 80)
+        && isStr(data.catatan, 0, 300)
+        && data.status in ['Terjadwal', 'Dalam Antrian', 'Selesai']
+        && isValidId(data.queueId);
+    }
+
+    function isValidLoadSchedule(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tanggal', 'noDo', 'kodeSku', 'namaBarang', 'namaCustomer',
+          'jumlahZak', 'jumlahKg', 'jenis', 'transporter', 'noMobil', 'namaSopir',
+          'catatan', 'status', 'queueId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tanggal', 'noDo', 'kodeSku', 'namaBarang', 'namaCustomer',
+          'jumlahZak', 'jumlahKg', 'jenis', 'transporter', 'noMobil', 'namaSopir',
+          'catatan', 'status', 'queueId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStr(data.tanggal, 8, 20)
+        && isStr(data.noDo, 1, 80)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.namaCustomer, 1, 120)
+        && isPosNum(data.jumlahZak)
+        && isPosNum(data.jumlahKg)
+        && isValidJenis(data.jenis)
+        && isStr(data.transporter, 1, 100)
+        && isStr(data.noMobil, 0, 30)
+        && isStr(data.namaSopir, 0, 80)
+        && isStr(data.catatan, 0, 300)
+        && data.status in ['Terjadwal', 'Dalam Antrian', 'Selesai']
+        && isValidId(data.queueId);
+    }
+
+    function isValidDockQueue(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tipe', 'referensiId', 'noDokumen', 'tanggal', 'kodeSku',
+          'namaBarang', 'pihakTerkait', 'jumlahZak', 'jumlahKg', 'jenis',
+          'transporter', 'noMobil', 'namaSopir', 'jamMasuk', 'jamKeluar',
+          'petugasSatpam', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tipe', 'referensiId', 'noDokumen', 'tanggal', 'kodeSku',
+          'namaBarang', 'pihakTerkait', 'jumlahZak', 'jumlahKg', 'jenis',
+          'transporter', 'noMobil', 'namaSopir', 'jamMasuk', 'jamKeluar',
+          'petugasSatpam', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.tipe in ['Bongkar', 'Muat']
+        && isValidId(data.referensiId)
+        && isStr(data.noDokumen, 1, 80)
+        && isStr(data.tanggal, 8, 20)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.pihakTerkait, 1, 120)
+        && isPosNum(data.jumlahZak)
+        && isPosNum(data.jumlahKg)
+        && isValidJenis(data.jenis)
+        && isStr(data.transporter, 0, 100)
+        && isStr(data.noMobil, 0, 30)
+        && isStr(data.namaSopir, 0, 80)
+        && isStr(data.jamMasuk, 0, 20)
+        && isStr(data.jamKeluar, 0, 20)
+        && isStr(data.petugasSatpam, 0, 80)
+        && data.status in ['Menunggu', 'Proses', 'Selesai'];
+    }
+
+    function isValidInboundLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tanggalMasuk', 'kodeSku', 'namaBarang', 'grade', 'jumlahZak',
+          'jumlahKg', 'lot', 'asalPemasok', 'noPoSuratJalan', 'lokasi', 'checker',
+          'timbangan', 'jenis', 'catatan', 'unloadScheduleId', 'batchId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tanggalMasuk', 'kodeSku', 'namaBarang', 'grade', 'jumlahZak',
+          'jumlahKg', 'lot', 'asalPemasok', 'noPoSuratJalan', 'lokasi', 'checker',
+          'timbangan', 'jenis', 'catatan', 'unloadScheduleId', 'batchId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStr(data.tanggalMasuk, 8, 20)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isStr(data.grade, 1, 40)
+        && isPosNum(data.jumlahZak)
+        && isPosNum(data.jumlahKg)
+        && isStr(data.lot, 1, 60)
+        && isStr(data.asalPemasok, 1, 120)
+        && isStr(data.noPoSuratJalan, 1, 80)
+        && isStr(data.lokasi, 1, 20)
+        && isStr(data.checker, 1, 80)
+        && isNonNegNum(data.timbangan)
+        && isValidJenis(data.jenis)
+        && isStr(data.catatan, 0, 300)
+        && isValidId(data.unloadScheduleId)
+        && isValidId(data.batchId);
+    }
+
+    function isValidOutboundLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tanggalKeluar', 'noDo', 'kodeSku', 'namaBarang', 'jumlahZak',
+          'jumlahKg', 'namaCustomer', 'lokasi', 'lot', 'checker', 'jenis',
+          'metodePengambilan', 'loadScheduleId', 'batchId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'tanggalKeluar', 'noDo', 'kodeSku', 'namaBarang', 'jumlahZak',
+          'jumlahKg', 'namaCustomer', 'lokasi', 'lot', 'checker', 'jenis',
+          'metodePengambilan', 'loadScheduleId', 'batchId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStr(data.tanggalKeluar, 8, 20)
+        && isStr(data.noDo, 1, 80)
+        && isStr(data.kodeSku, 1, 40)
+        && isStr(data.namaBarang, 1, 120)
+        && isPosNum(data.jumlahZak)
+        && isPosNum(data.jumlahKg)
+        && isStr(data.namaCustomer, 1, 120)
+        && isStr(data.lokasi, 1, 20)
+        && isStr(data.lot, 1, 60)
+        && isStr(data.checker, 1, 80)
+        && isValidJenis(data.jenis)
+        && data.metodePengambilan in ['FIFO Otomatis', 'Request Lokasi']
+        && isValidId(data.loadScheduleId)
+        && isValidId(data.batchId);
+    }
+
+    function isValidInspectionAsset(data) {
+      return data.keys().hasAll([
+          'ownerId', 'kategori', 'kodeUnit', 'namaUnit', 'lokasi', 'spesifikasi',
+          'tanggalKadaluarsa', 'statusKondisi', 'tanggalCekTerakhir', 'petugasTerakhir',
+          'catatanTerakhir', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'kategori', 'kodeUnit', 'namaUnit', 'lokasi', 'spesifikasi',
+          'tanggalKadaluarsa', 'statusKondisi', 'tanggalCekTerakhir', 'petugasTerakhir',
+          'catatanTerakhir', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.kategori in ['APAR', 'FORKLIFT', 'GENSET', 'BANGUNAN', 'KEBERSIHAN']
+        && isStr(data.kodeUnit, 1, 30)
+        && isStr(data.namaUnit, 1, 100)
+        && isStr(data.lokasi, 1, 80)
+        && isStr(data.spesifikasi, 0, 120)
+        && isStr(data.tanggalKadaluarsa, 0, 20)
+        && data.statusKondisi in ['Layak', 'Perlu Perbaikan', 'Tidak Layak', 'Belum Dicek']
+        && isStr(data.tanggalCekTerakhir, 0, 20)
+        && isStr(data.petugasTerakhir, 0, 80)
+        && isStr(data.catatanTerakhir, 0, 300);
+    }
+
+    function isValidInspectionRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'assetId', 'kategori', 'kodeUnit', 'namaUnit', 'tanggalCek',
+          'petugas', 'hasilChecklist', 'statusKondisi', 'catatan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'assetId', 'kategori', 'kodeUnit', 'namaUnit', 'tanggalCek',
+          'petugas', 'hasilChecklist', 'statusKondisi', 'catatan', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.assetId)
+        && data.kategori in ['APAR', 'FORKLIFT', 'GENSET', 'BANGUNAN', 'KEBERSIHAN']
+        && isStr(data.kodeUnit, 1, 30)
+        && isStr(data.namaUnit, 1, 100)
+        && isStr(data.tanggalCek, 8, 20)
+        && isStr(data.petugas, 1, 80)
+        && isStr(data.hasilChecklist, 1, 500)
+        && data.statusKondisi in ['Layak', 'Perlu Perbaikan', 'Tidak Layak']
+        && isStr(data.catatan, 0, 300);
+    }
+
+    // --- Collection Rules ---
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(workspaceId) && isVerifiedUser()
+        && isValidWorkspace(incoming())
+        && isValidAuditOnCreate(incoming())
+        && workspaceId == request.auth.uid;
+      allow update: if isValidId(workspaceId) && isVerifiedUser()
+        && isValidWorkspace(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'seeded', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /skus/{skuId} {
+      allow get: if isValidId(skuId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(skuId) && isVerifiedUser()
+        && isValidSku(incoming())
+        && isValidAuditOnCreate(incoming());
+      allow update: if isValidId(skuId) && isVerifiedUser()
+        && isValidSku(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['kodeSku', 'namaBarang', 'grade', 'asalPemasok', 'updatedAt']);
+      allow delete: if isValidId(skuId) && isOwner(existing().ownerId);
+    }
+
+    match /locations/{locationId} {
+      allow get: if isValidId(locationId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(locationId) && isVerifiedUser()
+        && isValidLocation(incoming())
+        && isValidAuditOnCreate(incoming());
+      allow update: if isValidId(locationId) && isVerifiedUser()
+        && isValidLocation(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['kodeArea', 'area', 'kapasitasMaksimalZak', 'updatedAt']);
+      allow delete: if isValidId(locationId) && isOwner(existing().ownerId);
+    }
+
+    match /stockBatches/{batchId} {
+      allow get: if isValidId(batchId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(batchId) && isVerifiedUser()
+        && isValidStockBatch(incoming())
+        && isValidAuditOnCreate(incoming());
+      allow update: if isValidId(batchId) && isVerifiedUser()
+        && isValidStockBatch(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Habis'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['sisaZak', 'sisaKg', 'status', 'catatan', 'lokasiKode', 'lokasiArea', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(batchId) && isOwner(existing().ownerId);
+    }
+
+    match /unloadSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scheduleId) && isVerifiedUser()
+        && isValidUnloadSchedule(incoming())
+        && isValidAuditOnCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/dockQueues/$(incoming().queueId));
+      allow update: if isValidId(scheduleId) && isVerifiedUser()
+        && isValidUnloadSchedule(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Selesai'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'kodeSku', 'namaBarang', 'grade', 'asalPemasok', 'jumlahZak', 'jumlahKg', 'noPoSuratJalan', 'jenis', 'transporter', 'noMobil', 'namaSopir', 'catatan', 'status', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isValidId(scheduleId) && isOwner(existing().ownerId) && existing().status != 'Selesai';
+    }
+
+    match /loadSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scheduleId) && isVerifiedUser()
+        && isValidLoadSchedule(incoming())
+        && isValidAuditOnCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/dockQueues/$(incoming().queueId));
+      allow update: if isValidId(scheduleId) && isVerifiedUser()
+        && isValidLoadSchedule(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Selesai'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'noDo', 'kodeSku', 'namaBarang', 'namaCustomer', 'jumlahZak', 'jumlahKg', 'jenis', 'transporter', 'noMobil', 'namaSopir', 'catatan', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(scheduleId) && isOwner(existing().ownerId) && existing().status != 'Selesai';
+    }
+
+    match /dockQueues/{queueId} {
+      allow get: if isValidId(queueId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(queueId) && isVerifiedUser()
+        && isValidDockQueue(incoming())
+        && isValidAuditOnCreate(incoming());
+      allow update: if isValidId(queueId) && isVerifiedUser()
+        && isValidDockQueue(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Selesai'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'tanggal', 'noDokumen', 'kodeSku', 'namaBarang', 'pihakTerkait',
+              'jumlahZak', 'jumlahKg', 'jenis', 'transporter', 'noMobil',
+              'namaSopir', 'jamMasuk', 'jamKeluar', 'petugasSatpam', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(queueId) && isOwner(existing().ownerId) && existing().status != 'Selesai';
+    }
+
+    match /inboundLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerifiedUser()
+        && isValidInboundLog(incoming())
+        && isValidAuditOnCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/stockBatches/$(incoming().batchId))
+        && existsAfter(/databases/$(database)/documents/unloadSchedules/$(incoming().unloadScheduleId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /outboundLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerifiedUser()
+        && isValidOutboundLog(incoming())
+        && isValidAuditOnCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/loadSchedules/$(incoming().loadScheduleId))
+        && exists(/databases/$(database)/documents/stockBatches/$(incoming().batchId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /inspectionAssets/{assetId} {
+      allow get: if isValidId(assetId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(assetId) && isVerifiedUser()
+        && isValidInspectionAsset(incoming())
+        && isValidAuditOnCreate(incoming());
+      allow update: if isValidId(assetId) && isVerifiedUser()
+        && isValidInspectionAsset(incoming())
+        && isImmutableAuditOnUpdate()
+        && isOwner(existing().ownerId)
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'kodeUnit', 'namaUnit', 'lokasi', 'spesifikasi', 'tanggalKadaluarsa',
+            'statusKondisi', 'tanggalCekTerakhir', 'petugasTerakhir', 'catatanTerakhir', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(assetId) && isOwner(existing().ownerId);
+    }
+
+    match /inspectionLogs/{recordId} {
+      allow get: if isValidId(recordId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isVerifiedUser()
+        && isValidInspectionRecord(incoming())
+        && isValidAuditOnCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/inspectionAssets/$(incoming().assetId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
